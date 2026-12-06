@@ -44,7 +44,7 @@ jobs:
             cxx: cl
             qt_arch: win64_msvc2022_64
           - platform: windows-clang-cl
-            os: windows-latest
+            os: windows-2022
             cc: clang-cl
             cxx: clang-cl
             qt_arch: win64_msvc2022_64
