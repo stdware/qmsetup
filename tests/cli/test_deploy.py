@@ -30,7 +30,9 @@ from __future__ import annotations
 
 import functools
 import re
+import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -409,6 +411,29 @@ class TestListing(DeployTestCase):
         for source in sources:
             self.assertTrue(Path(source).is_file() or Path(source).is_dir(), msg=source)
         self.assertNotIn("Resolve:", r.out)
+
+    def test_linux_linkdir_precedes_loader_resolution(self):
+        if not sys.platform.startswith("linux"):
+            self.skipTest("Linux dependency resolution only")
+
+        name = self.layout.name("sdk_lib")
+        original = self.path(self.layout.path("sdk_lib"))
+        preferred = self.path("preferred")
+        alternate = self.path("alternate")
+        for directory in (preferred, alternate):
+            directory.mkdir()
+            shutil.copy2(original, directory / name)
+
+        args = ["deploy", self.layout.path("app_exe"), "-s", "-n", "--list", "source"]
+        for directories, expected in (
+            ([], original),
+            (["-L", str(preferred), "-L", str(alternate)], preferred / name),
+            (["-L", str(alternate), "-L", str(preferred)], alternate / name),
+        ):
+            with self.subTest(directories=directories):
+                r = self.run_split(*args, *directories)
+                sources = [Path(s).resolve() for s in self.entries(r) if Path(s).name == name]
+                self.assertEqual(sources, [expected.resolve()], msg=str(r))
 
     def test_the_mapping_pairs_each_source_with_its_target(self):
         r = self.run_split(*self.deployment("-n", "--list", "mapping"))

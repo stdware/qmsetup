@@ -178,6 +178,16 @@ namespace Utils {
     /// names.
     /// @{
 
+    /// Library search directories classified by source.
+    struct DependencySearchPaths {
+        std::vector<fs::path> binaryDirectories;
+        std::vector<fs::path> explicitDirectories;
+        fs::path outputDirectory;
+
+        /// Returns the binary directories, explicit directories, and output directory in that order.
+        std::vector<fs::path> binaryFirstDirectories() const;
+    };
+
 #ifdef _WIN32
     /// What \a path needs, as absolute paths.
     ///
@@ -185,13 +195,13 @@ namespace Utils {
     ///        reports and carries on from
     std::vector<std::wstring>
         resolveWinBinaryDependencies(const fs::path &path,
-                                     const std::vector<fs::path> &searchingPaths,
+                                     const DependencySearchPaths &searchPaths,
                                      std::vector<std::string> *unparsed);
 #else
     /// \copydoc resolveWinBinaryDependencies
     std::vector<std::string>
         resolveUnixBinaryDependencies(const fs::path &path,
-                                      const std::vector<fs::path> &searchingPaths,
+                                      const DependencySearchPaths &searchPaths,
                                       std::vector<std::string> *unparsed = nullptr);
 
     /// Where \a file should look for what it needs, replacing whatever it said before.

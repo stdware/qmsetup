@@ -127,10 +127,10 @@ namespace Utils {
 
     std::vector<std::string>
         resolveUnixBinaryDependencies(const std::filesystem::path &path,
-                                      const std::vector<std::filesystem::path> &searchingPaths,
+                                      const DependencySearchPaths &searchPaths,
                                       std::vector<std::string> *unparsed) {
         auto rpaths = readMacBinaryRPaths(path);
-        for (const auto &item : searchingPaths) {
+        for (const auto &item : searchPaths.binaryFirstDirectories()) {
             rpaths.push_back(item);
         }
 
@@ -344,7 +344,7 @@ namespace Utils {
 
     std::vector<std::string>
         resolveUnixBinaryDependencies(const std::filesystem::path &path,
-                                      const std::vector<std::filesystem::path> &searchingPaths,
+                                      const DependencySearchPaths &searchPaths,
                                       std::vector<std::string> *unparsed) {
         // `ldd` answers with the whole closure at once, flattened, so reading
         // its output as a list of edges makes everything in the closure look
@@ -363,22 +363,36 @@ namespace Utils {
         }
         const auto &resolved = readLddOutput(path);
 
+        const auto findLibrary = [](const std::string &name, const auto &paths) -> fs::path {
+            for (const auto &directory : paths) {
+                auto candidate = directory / name;
+                if (fs::is_regular_file(candidate)) {
+                    return candidate;
+                }
+            }
+            return {};
+        };
+
         std::vector<std::string> dependencies;
         dependencies.reserve(needed.size());
         for (const auto &name : needed) {
+            auto target = findLibrary(name, searchPaths.explicitDirectories);
+            if (!target.empty()) {
+                dependencies.push_back(target);
+                continue;
+            }
+
             const auto it = resolved.find(name);
             if (it != resolved.end()) {
                 dependencies.push_back(it->second);
                 continue;
             }
 
-            // `ldd` said the name is not there, or did not mention it at all.
-            fs::path target;
-            for (const auto &item : searchingPaths) {
-                auto fullPath = item / name;
-                if (fs::exists(fullPath)) {
-                    target = fullPath;
-                    break;
+            target = findLibrary(name, searchPaths.binaryDirectories);
+            if (target.empty() && !searchPaths.outputDirectory.empty()) {
+                auto candidate = searchPaths.outputDirectory / name;
+                if (fs::is_regular_file(candidate)) {
+                    target = candidate;
                 }
             }
 

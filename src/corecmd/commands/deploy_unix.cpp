@@ -522,7 +522,7 @@ namespace Deploy {
     std::vector<fs::path> resolveDependencies(const fs::path &file, const Request &request,
                                               std::vector<std::string> *unparsed) {
         const auto &names =
-            Utils::resolveUnixBinaryDependencies(file, request.searchingPaths, unparsed);
+            Utils::resolveUnixBinaryDependencies(file, request.searchPaths, unparsed);
         return {names.begin(), names.end()};
     }
 

@@ -305,7 +305,7 @@ namespace Utils {
 
     std::vector<std::wstring>
         resolveWinBinaryDependencies(const std::filesystem::path &path,
-                                     const std::vector<std::filesystem::path> &searchingPaths,
+                                     const DependencySearchPaths &searchPaths,
                                      std::vector<std::string> *unparsed) {
         std::wstring errorMessage;
         std::vector<std::string> dependentLibrariesIn;
@@ -317,11 +317,11 @@ namespace Utils {
             throw std::runtime_error(stdc::wstring_conv::to_utf8(errorMessage));
         }
 
-        // Search
+        const auto directories = searchPaths.binaryFirstDirectories();
         std::vector<std::wstring> result;
         for (const auto &item : std::as_const(dependentLibrariesIn)) {
             fs::path fullPath;
-            for (const auto &dir : std::as_const(searchingPaths)) {
+            for (const auto &dir : directories) {
                 fs::path targetPath = dir / item;
                 if (fs::exists(targetPath)) {
                     fullPath = targetPath;

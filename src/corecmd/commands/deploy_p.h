@@ -19,8 +19,7 @@ namespace Deploy {
         /// What \c -c named, and the directory each was told to go to.
         std::vector<std::pair<fs::path, fs::path>> extraFiles;
 
-        /// Where to look, being the directory of each named binary, then each \c -L, then dest.
-        std::vector<fs::path> searchingPaths;
+        Utils::DependencySearchPaths searchPaths;
 
         TStringList excludes;
     };

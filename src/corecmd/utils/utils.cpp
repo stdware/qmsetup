@@ -19,6 +19,24 @@ TString str2tstr(const std::string &str) {
 
 namespace Utils {
 
+    std::vector<fs::path> DependencySearchPaths::binaryFirstDirectories() const {
+        std::vector<fs::path> directories;
+        const auto append = [&](const fs::path &directory) {
+            if (!directory.empty() && std::find(directories.begin(), directories.end(), directory) == directories.end()) {
+                directories.push_back(directory);
+            }
+        };
+        for (const auto &directory : binaryDirectories) {
+            append(directory);
+        }
+        for (const auto &directory : explicitDirectories) {
+            append(directory);
+        }
+        append(outputDirectory);
+        return directories;
+    }
+
+
     std::string time2str(const std::chrono::system_clock::time_point &t) {
         std::time_t t2 = std::chrono::system_clock::to_time_t(t);
         std::string s(32, '\0');

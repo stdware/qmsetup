@@ -40,33 +40,28 @@ namespace {
             }
         }
 
-        // Where to look. The directory of each named binary comes first, since a library beside
-        // the thing that names it needs no telling, then each -L, then the output directory,
-        // which is where an earlier run of this command would have left things.
-        {
-            std::vector<fs::path> candidates;
-            for (const auto &item : std::as_const(request.orgFiles)) {
-                candidates.emplace_back(fs::path(item).parent_path());
+        const auto searchDirectory = [](fs::path path) -> fs::path {
+            if (fs::is_regular_file(path)) {
+                return path.parent_path();
             }
-            for (const auto &item : optionValues(result, "-L")) {
-                candidates.emplace_back(absoluteOf(item));
+            if (fs::is_directory(path)) {
+                return path;
             }
-            candidates.push_back(request.dest);
-
-            std::set<fs::path> visited;
-            for (auto item : std::as_const(candidates)) {
-                if (fs::is_regular_file(item)) {
-                    item = item.parent_path();
-                } else if (!fs::is_directory(item)) {
-                    continue;
-                }
-                if (stdc::contains(visited, item)) {
-                    continue;
-                }
-                visited.insert(item);
-                request.searchingPaths.emplace_back(item);
+            return {};
+        };
+        const auto appendDirectory = [&](std::vector<fs::path> &directories, const fs::path &path) {
+            auto directory = searchDirectory(path);
+            if (!directory.empty() && std::find(directories.begin(), directories.end(), directory) == directories.end()) {
+                directories.push_back(std::move(directory));
             }
+        };
+        for (const auto &item : std::as_const(request.orgFiles)) {
+            appendDirectory(request.searchPaths.binaryDirectories, item.parent_path());
         }
+        for (const auto &item : optionValues(result, "-L")) {
+            appendDirectory(request.searchPaths.explicitDirectories, absoluteOf(item));
+        }
+        request.searchPaths.outputDirectory = searchDirectory(request.dest);
 
         for (const auto &item : optionValues(result, "-e")) {
             request.excludes.emplace_back(str2tstr(item));

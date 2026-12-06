@@ -158,7 +158,7 @@ Works out what shared libraries the named binaries need, finds them, and copies 
 |---|---|
 | `-c, --copy <src> <dir>` | Also deploy `<src>`, into `<dir>` |
 | `-o, --out <dir>` | Where the dependencies go. The current directory by default |
-| `-L, --linkdir <dir>` | Another directory to look in. May be repeated |
+| `-L, --linkdir <dir>` | Add a library search directory. May be repeated. On Linux, explicit directories take precedence over loader resolution |
 | `-e, --exclude <regex>` | Do not deploy anything matching, nor go on through it |
 | `-s, --standard` | Leave the C and C++ runtime and the system libraries alone |
 | `-n, --dry-run` | Print what was resolved and copy nothing |
@@ -167,7 +167,7 @@ Works out what shared libraries the named binaries need, finds them, and copies 
 
 How a dependency is discovered is not the same anywhere. Windows reads the import table of the PE file. macOS asks `otool`. Linux asks `patchelf` for the binary's own `DT_NEEDED` and `ldd` for what those names resolve to, which is why it is the direct dependencies that are followed rather than the flattened list a loader would report.
 
-Where they are looked for follows from that. Everywhere, the directory each named binary sits in and every `-L` directory are searched. On Unix whatever the loader itself would find, through the binary's own rpath and the places the system keeps libraries, is taken first, and `-L` answers the names it could not place. Windows has only the two.
+On Linux, each dependency name is resolved first against the explicit `-L` directories in command line order, then against the paths reported by `ldd`. The directories of the named binaries and the output directory provide fallback search paths. On macOS, the binary's rpaths take precedence over the additional search directories. Windows searches the directories of the named binaries, the `-L` directories in command line order, and the output directory.
 
 **`-c` is for what nothing links.** A plugin is loaded by name at runtime, so no amount of following the dependency graph arrives at it. Naming it with `-c` brings it along, and brings along whatever it needs, which is often a library nothing else asked for. It takes two arguments, the plugin and where to put it, and may be given as many times as there are plugins.
 
@@ -177,7 +177,7 @@ Where they are looked for follows from that. Everywhere, the directory each name
 
 `-s` leaves out what every machine already has. On Windows nothing under the system directories is ever deployed whether or not `-s` was given, and `-s` additionally drops the MSVC runtime. On Unix nothing is filtered until `-s` says so, and a deployment without it drags the C library along. On Linux `-s` leaves out the libraries that have to match the machine: glibc and the dynamic loader, the GCC runtime, the libraries of the graphics driver such as libGL, libEGL and libvulkan, the client libraries of X11, xcb, Wayland and the sound servers, fontconfig, FreeType and GLib. These libraries are recognized by file name rather than by directory, because `/usr/lib` also holds the libraries of the package manager, such as a Qt or an OpenSSL of the distribution, which are deployed. On macOS `-s` leaves out libc++ and libSystem.
 
-Every library deployed must have a different file name, since they all land in the one directory.
+All dependencies with the same file name must refer to a single compatible library because the deployment places them in one directory. If different binaries resolve the same dependency name to different files, the caller must specify the intended library directory with `-L` on Linux. If several explicit directories contain that name, the first directory takes precedence. The caller is responsible for ensuring that the selected library is compatible with every dependent binary.
 
 `--list` names the files of `-c`, then the dependencies in the order of the resolution, whether or not their targets are up to date. The target of each is its directory and its file name. On Linux a library reached through a symbolic link is listed under the name of the link, and the file that the link names is copied beside it without an entry of its own. A binary that already lies in the output directory is listed with itself as the target and is not copied.
 
