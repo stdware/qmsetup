@@ -34,7 +34,8 @@ function Show-Usage {
     [Console]::Out.WriteLine('                   --plugindir <plugin_dir> --libdir <lib_dir> --qmldir <qml_dir>')
     [Console]::Out.WriteLine('                  [--qmake <qmake_path>] [--extra <extra_path>]...')
     [Console]::Out.WriteLine('                  [--qml <qml_module>]... [--plugin <plugin>]... [--copy <src> <dest>]...')
-    [Console]::Out.WriteLine('                  [--args-file <file>]... [-f] [-s] [-V] [--list-sources] [-h]')
+    [Console]::Out.WriteLine('                  [-L <path>]... [--args-file <file>]...')
+    [Console]::Out.WriteLine('                  [-f] [-s] [-V] [--list-sources] [-h]')
 }
 
 function Stop-WithError {
@@ -56,6 +57,25 @@ function ConvertTo-WindowsPath {
     param([AllowEmptyString()][string]$Path)
 
     return $Path.Replace('/', '\')
+}
+
+function Resolve-ToolPath {
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    # cmd searches the working directory before PATH for a bare executable name.
+    if ([System.IO.Path]::GetFileName($Path) -eq $Path) {
+        if (Test-Path -LiteralPath ".\$Path" -PathType Leaf) {
+            return ".\$Path"
+        }
+        if (-not [System.IO.Path]::HasExtension($Path)) {
+            foreach ($extension in $env:PATHEXT -split ';') {
+                if (Test-Path -LiteralPath ".\$Path$extension" -PathType Leaf) {
+                    return ".\$Path$extension"
+                }
+            }
+        }
+    }
+    return $Path
 }
 
 function Add-DeployArgument {
@@ -153,14 +173,22 @@ function Add-Plugin {
         [System.StringComparer]::OrdinalIgnoreCase)
 
     foreach ($searchPath in $script:PluginSearchPaths) {
-        $candidate = [System.IO.Path]::Combine($searchPath, $category, $name + '.dll')
-        if (-not [System.IO.File]::Exists($candidate) -or
-            (Test-DebugArtifact -FilePath $candidate)) {
+        $directory = [System.IO.Path]::Combine($searchPath, $category)
+        if (-not [System.IO.Directory]::Exists($directory)) {
             continue
         }
 
-        if ($found.Add([System.IO.Path]::GetFileName($candidate))) {
-            Add-DeployArgument -Values @('-c', $candidate, $destination)
+        # The batch FOR expanded wildcards in the plugin name. On .NET Framework
+        # a pattern ending in .dll can also match longer extensions.
+        foreach ($candidate in [System.IO.Directory]::EnumerateFiles($directory, $name + '.dll')) {
+            if ([System.IO.Path]::GetExtension($candidate) -ine '.dll' -or
+                (Test-DebugArtifact -FilePath $candidate)) {
+                continue
+            }
+
+            if ($found.Add([System.IO.Path]::GetFileName($candidate))) {
+                Add-DeployArgument -Values @('-c', $candidate, $destination)
+            }
         }
     }
 
@@ -188,7 +216,7 @@ function Add-QmlFile {
 
     if ($extension -ieq '.dll' -or $extension -ieq '.exe') {
         Add-DeployArgument -Values @('-c', $fullPath, $targetDirectory)
-    } elseif (-not $script:ListSources -and -not (Test-Path -LiteralPath $target)) {
+    } elseif (-not $script:ListSources) {
         [void][System.IO.Directory]::CreateDirectory($targetDirectory)
         [System.IO.File]::Copy($fullPath, $target, $true)
     }
@@ -318,7 +346,9 @@ foreach ($item in $required) {
     }
 }
 
+$script:CoreCmdPath = Resolve-ToolPath -Path $script:CoreCmdPath
 if (-not [string]::IsNullOrEmpty($script:QMakePath)) {
+    $script:QMakePath = Resolve-ToolPath -Path $script:QMakePath
     $qmakePluginPath = ConvertTo-WindowsPath -Path (Get-QMakeValue -QMakePath $script:QMakePath -Query 'QT_INSTALL_PLUGINS')
     if (-not [string]::IsNullOrEmpty($qmakePluginPath)) {
         $script:PluginSearchPaths.Add($qmakePluginPath)

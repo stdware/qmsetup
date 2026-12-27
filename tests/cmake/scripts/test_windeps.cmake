@@ -48,10 +48,20 @@ if(_total GREATER 8191)
 endif()
 qmtest_true("the input paths exceed the cmd.exe variable limit" "${_exceeds_cmd_limit}")
 
+# A bare -m used to find the executable in the working directory. Give it a
+# distinct name so an installed qmcorecmd on PATH cannot satisfy the check.
+file(CREATE_LINK "${QMCORECMD}" "${QMTEST_WORK_DIR}/qmtest_local.exe" COPY_ON_ERROR)
+
+file(MAKE_DIRECTORY "${QMTEST_WORK_DIR}/extra/icons")
+foreach(_name IN ITEMS icon1 icon2 icon2d other)
+    file(CREATE_LINK "${QMCORECMD}" "${QMTEST_WORK_DIR}/extra/icons/${_name}.dll" COPY_ON_ERROR)
+endforeach()
+
 function(qmtest_windeps_run _host _prefix)
     execute_process(
         COMMAND "${_host}" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass
-            -File "${_script}" -i "${_input}" -m "${QMCORECMD}"
+            -File "${_script}" -i "${_input}" -m qmtest_local.exe
+            --extra "${QMTEST_WORK_DIR}/extra" --plugin "icons/icon*"
             --plugindir "${_plugin_dir}" --libdir "${_library_dir}" --qmldir "${_qml_dir}" -V
         WORKING_DIRECTORY "${QMTEST_WORK_DIR}"
         RESULT_VARIABLE _result
@@ -64,6 +74,7 @@ function(qmtest_windeps_run _host _prefix)
 endfunction()
 
 function(qmtest_windeps_check _host _label)
+    set(_plugin_dir "${_plugin_dir}/${_label}")
     qmtest_windeps_run("${_host}" _run)
     qmtest_equal("${_label} exits successfully" "${_run_result}" "0")
 
@@ -82,6 +93,8 @@ function(qmtest_windeps_check _host _label)
 
     list(LENGTH _missing _missing_count)
     qmtest_equal("${_label} gives every input binary to qmcorecmd" "${_missing_count}" "0")
+    file(GLOB _plugins RELATIVE "${_plugin_dir}/icons" "${_plugin_dir}/icons/*.dll")
+    qmtest_equal("${_label} deploys only the matching release plugins" "${_plugins}" "icon1.dll;icon2.dll")
     qmtest_not_exists("${_label} removes its response file" "${QMTEST_WORK_DIR}/windeps_args.txt")
 endfunction()
 
