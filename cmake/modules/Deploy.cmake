@@ -362,7 +362,8 @@ function(qm_deploy_directory _install_dir)
     endforeach()
 
     if(WIN32)
-        set(_script cmd /c "${QMSETUP_MODULES_DIR}/scripts/windeps.bat")
+        set(_script powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass
+            -File "${QMSETUP_MODULES_DIR}/scripts/windeps.ps1")
     else()
         set(_script bash "${QMSETUP_MODULES_DIR}/scripts/unixdeps.sh")
     endif()
@@ -399,14 +400,14 @@ function(qm_deploy_directory _install_dir)
         list(APPEND _args "-V")
     endif()
 
-    # Windows has no execute permission, and windeps.bat rejects the option.
+    # Windows has no execute permission.
     if(QMSETUP_FORCE_EXECUTABLE_PERMISSIONS AND NOT WIN32)
         list(APPEND _args "-x")
     endif()
 
     # The expressions reach qmcorecmd through a response file, one argument per
     # line. The command line of the script would require escaping for bash and
-    # for cmd, which interpret characters that regular expressions use. The
+    # PowerShell, which interpret characters that regular expressions use. The
     # counter gives each call in a directory a file of its own.
     if(FUNC_EXCLUDE)
         get_property(_count GLOBAL PROPERTY _QM_DEPLOY_DIRECTORY_COUNT)

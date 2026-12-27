@@ -35,8 +35,8 @@
 #   the right ones. What would catch a mistake there is compiling with them,
 #   which is a different kind of test from any of these.
 #
-#   Anything wanting Qt, protobuf or doxygen installed, and the standalone
-#   scripts under cmake/scripts.
+#   The Unix deployment helper, which needs a Unix host. The Windows helper is
+#   covered by scripts/test_windeps.cmake.
 
 # ------------------------------------------------------------------
 # Scripts
@@ -98,6 +98,7 @@ if(APPLE)
 endif()
 
 if(WIN32)
+    list(APPEND _scripts scripts/test_windeps)
     list(APPEND _built_projects modules/Deploy/test_win_applocal_deps)
     # Built, because the resource compiles again only in a build after its icon changes
     list(APPEND _built_projects QMSetupAPI/test_win_rc_icon)

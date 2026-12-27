@@ -69,7 +69,7 @@ file(WRITE "${CMAKE_BINARY_DIR}/chosen.cmake"
     "set(_excluded [==[${_excluded}]==])\nset(_named [==[${_named}]==])\n"
     "set(_qt_library_dir [==[${QT6_INSTALL_PREFIX}/${QT6_INSTALL_LIBS}]==])\n")
 
-# Without VERBOSE, unlike the other deployments here. windeps.bat once wrote
+# Without VERBOSE, unlike the other deployments here. The former batch script once wrote
 # "ECHO is off." in place of the absent -V, qmcorecmd failed on it, and the
 # install went on as if nothing had been deployed.
 qm_deploy_directory(.
