@@ -86,4 +86,15 @@ if(WIN32)
 
     file(GLOB_RECURSE _symbols "${_qml_dir}/*.pdb")
     qmtest_equal("and so were the debug symbols" "${_symbols}" "")
+
+    # An install over an older Qt must refresh the QML files even without FORCE.
+    set(_qmldir "${_qml_dir}/QtCore/qmldir")
+    file(SHA256 "${_qmldir}" _original)
+    file(WRITE "${_qmldir}" "stale module description\n")
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" --install "${_build}" --config Release --prefix "${_prefix}"
+        COMMAND_ERROR_IS_FATAL ANY
+    )
+    file(SHA256 "${_qmldir}" _updated)
+    qmtest_equal("a second install updates the module description" "${_updated}" "${_original}")
 endif()

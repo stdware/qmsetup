@@ -1,6 +1,6 @@
 # qm_deploy_directory, which gathers what an installed tree needs to run.
 #
-# It works by adding an install rule that runs windeps.bat or unixdeps.sh, which
+# It works by adding an install rule that runs windeps.ps1 or unixdeps.sh, which
 # runs qmcorecmd, so nothing short of a real install exercises any of it. The
 # project is built and installed by testing/build.cmake and what it left
 # behind is asserted in check.cmake.
@@ -51,7 +51,7 @@ set_target_properties(qmtest_loose_lib PROPERTIES
 # with the library inside it, named `lib<name>.*` on Unix and `<name>.dll` on
 # Windows. The prefix is dropped on Windows for that reason, which is also what
 # Qt does with its own plugins, MinGW otherwise writing libqmtest_svgicon.dll
-# where windeps.bat asks for qmtest_svgicon.dll and finds nothing.
+# where the Windows script asks for qmtest_svgicon.dll and finds nothing.
 add_library(qmtest_svgicon SHARED src/plugin.c)
 target_include_directories(qmtest_svgicon PUBLIC src)
 set_target_properties(qmtest_svgicon PROPERTIES
